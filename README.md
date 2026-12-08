@@ -1,4 +1,4 @@
-# UI Agent Skills v2.0 — Codex + Claude Code
+# UI Agent Skills v2.0 - Codex + Claude Code
 
 Five portable, English-language Agent Skills for UI engineering, including platform-independent accessibility with European and German standards. No external dependencies for the skills; the optional installer uses Python 3 standard library only.
 
