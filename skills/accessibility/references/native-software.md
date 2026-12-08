@@ -1,0 +1,10 @@
+# Native desktop, mobile and hybrid applications
+
+Use relevant EN software, general ICT and documentation/support requirements. Apply WCAG2ICT guidance for non-web criteria and platform-specific accessibility APIs, not HTML/ARIA attributes or CSS thresholds verbatim.
+
+- Inventory OS versions, framework, component vendors and exact versions, supported assistive technologies, screens, dialogs, complex controls and user workflows. Identify embedded web content and exports separately.
+- Prefer native accessible controls. Inspect actual accessibility tree, names/roles/states/values, labels, available actions, relationships, updates and reading order. Extend native/custom widgets only when a verified gap requires it.
+- Windows: UI Automation, Narrator/NVDA, Accessibility Insights for Windows or Inspect when available; WPF has a separate reference. macOS/iOS: native accessibility APIs, VoiceOver and Accessibility Inspector where available. Android: native accessibility semantics, TalkBack and Accessibility Scanner where available. Linux: toolkit semantics/AT-SPI and Orca where supported. Verify supported tools/OS versions rather than assuming coverage.
+- Test keyboard conventions, focus restoration, alternative inputs, screen reader navigation/actions, touch exploration, gesture alternatives, orientation, usable hit areas, text scaling and system contrast/motion preferences. For mobile use representative devices and platform-specific sizing guidance; for desktop distinguish OS display scaling, app text zoom and magnification.
+- Inspect cross-window and hybrid boundary focus, accessible dialog titles, rich lists/tables, virtualized items, editing and announcements. Do not expose fake accessibility properties or redundant elements just to satisfy static tools.
+- Consider closed functionality, platform accessibility services, preservation of accessibility information, documentation and support requirements where relevant. Record actual test environment and unsupported combinations.
