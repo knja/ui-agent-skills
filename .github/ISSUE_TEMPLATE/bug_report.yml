@@ -1,0 +1,35 @@
+name: Bug report
+description: Report incorrect skill behavior, documentation or installer issues.
+title: "[Bug]: "
+body:
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent or environment
+      options:
+        - Codex
+        - Claude Code
+        - Installer
+        - Documentation or other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions and platform
+      description: Include package revision, agent version, OS and Python version where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the affected skill, sanitized prompt or command and relevant context. Do not share secrets or private code.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

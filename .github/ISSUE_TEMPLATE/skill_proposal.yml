@@ -1,0 +1,30 @@
+name: Skill improvement
+description: Propose a new skill or improve an existing one.
+title: "[Proposal]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: User or engineering problem
+      description: Describe the workflow and why current skills are insufficient.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the affected skills, alternatives and expected outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and references
+      description: Add authoritative sources, editions, dates or anonymized evaluation examples where relevant.
+  - type: textarea
+    id: verification
+    attributes:
+      label: Acceptance criteria
+      description: How should the proposed improvement be tested in Codex and Claude Code?
+    validations:
+      required: true

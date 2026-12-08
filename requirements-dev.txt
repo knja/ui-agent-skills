@@ -1,0 +1,2 @@
+# Required only for repository validation, not for installation or skill use.
+PyYAML==6.0.3
