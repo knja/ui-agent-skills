@@ -1,5 +1,6 @@
 """Exercise the actual installer in isolated temporary directories."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,11 +26,12 @@ class InstallerTests(unittest.TestCase):
         self.project.mkdir()
         self.home = self.root / "home"
         self.home.mkdir()
+        self.package = ROOT
         self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
 
     def run_installer(self, *args, user_scope=False):
         scope = [] if user_scope else ["--scope", "project", "--project", str(self.project)]
-        return subprocess.run([sys.executable, str(INSTALLER), *scope, *args], cwd=self.root,
+        return subprocess.run([sys.executable, str(self.package / INSTALLER.name), *scope, *args], cwd=self.root,
                               env=self.env, capture_output=True, text=True, timeout=60)
 
     def assert_ok(self, result):
@@ -96,6 +98,159 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertEqual(snapshot(self.project), before)
         self.assertFalse((self.project / ".claude").exists())
+
+
+    def new_package(self):
+        self.package = self.root / "new package"
+        self.package.mkdir()
+        for name in ("install.py", "install.ps1"):
+            shutil.copyfile(ROOT / name, self.package / name)
+        shutil.copytree(SOURCE, self.package / "skills")
+        changed = self.package / "skills" / SKILLS[0] / "SKILL.md"
+        changed.write_bytes(changed.read_bytes() + b"\nNew release fixture.\n")
+        return self.package / "skills" / SKILLS[0]
+
+    def target(self, agent=".agents"):
+        return self.project / agent / "skills" / SKILLS[0]
+
+    def state(self, agent=".agents"):
+        return self.project / agent / ".ui-agent-skills-state" / (SKILLS[0] + ".sha256")
+
+    def test_update_changes_verified_skill_and_is_idempotent(self):
+        self.assert_ok(self.run_installer())
+        new = self.new_package()
+        before = snapshot(self.project)
+        dry = self.run_installer("--update", "--dry-run")
+        self.assert_ok(dry)
+        self.assertIn("WOULD UPDATE", dry.stdout)
+        self.assertEqual(snapshot(self.project), before)
+        self.assert_ok(self.run_installer("--update"))
+        self.assertEqual(snapshot(self.target()), snapshot(new))
+        self.assertEqual(snapshot(self.target(".claude")), snapshot(new))
+        before = snapshot(self.project)
+        self.assert_ok(self.run_installer("--update"))
+        self.assertEqual(snapshot(self.project), before)
+
+    def test_update_preserves_modified_and_updates_other_agent(self):
+        self.assert_ok(self.run_installer())
+        local = self.target() / "local.txt"
+        local.write_text("keep", encoding="utf-8")
+        before = snapshot(self.target())
+        new = self.new_package()
+        result = self.run_installer("--update")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(snapshot(self.target()), before)
+        self.assertEqual(snapshot(self.target(".claude")), snapshot(new))
+
+    def test_uninstall_dry_run_and_only_selected_agent(self):
+        self.assert_ok(self.run_installer())
+        unrelated = self.target().parent / "unrelated-skill"
+        unrelated.mkdir()
+        (unrelated / "SKILL.md").write_text("unrelated", encoding="utf-8")
+        before = snapshot(self.project)
+        result = self.run_installer("--uninstall", "--dry-run", "--agent", "codex")
+        self.assert_ok(result)
+        self.assertIn("WOULD UNINSTALL", result.stdout)
+        self.assertEqual(snapshot(self.project), before)
+        self.assert_ok(self.run_installer("--uninstall", "--agent", "codex"))
+        self.assertEqual(list(self.target().parent.iterdir()), [unrelated])
+        self.assertFalse(self.state().exists())
+        self.assert_installed(self.project, ".claude")
+        self.assert_ok(self.run_installer("--uninstall", "--agent", "codex"))
+
+    def test_uninstall_preserves_modified_skill_and_removes_other_skills(self):
+        self.assert_ok(self.run_installer())
+        (self.target() / "extra.txt").write_text("keep", encoding="utf-8")
+        before = snapshot(self.target())
+        result = self.run_installer("--uninstall")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(snapshot(self.target()), before)
+        self.assertTrue(self.state().exists())
+        self.assertEqual(list(self.target().parent.iterdir()), [self.target()])
+        self.assertEqual(list(self.target(".claude").parent.iterdir()), [])
+
+    def test_legacy_update_requires_matching_baseline_if_different(self):
+        shutil.copytree(SOURCE / SKILLS[0], self.target())
+        before = snapshot(self.target())
+        new = self.new_package()
+        result = self.run_installer("--update", "--agent", "codex")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(snapshot(self.target()), before)
+        self.assertFalse(self.state().exists())
+        self.assert_ok(self.run_installer("--update", "--agent", "codex", "--baseline", str(ROOT)))
+        self.assertEqual(snapshot(self.target()), snapshot(new))
+        self.assertTrue(self.state().is_file())
+
+    def test_legacy_identical_can_be_adopted_or_removed(self):
+        shutil.copytree(SOURCE / SKILLS[0], self.target())
+        self.assert_ok(self.run_installer("--update", "--agent", "codex"))
+        self.assertTrue(self.state().is_file())
+        self.state().unlink()
+        self.assert_ok(self.run_installer("--uninstall", "--agent", "codex"))
+        self.assertFalse(self.target().exists())
+
+    def test_legacy_uninstall_with_baseline(self):
+        shutil.copytree(SOURCE / SKILLS[0], self.target())
+        self.new_package()
+        result = self.run_installer("--uninstall", "--agent", "codex")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(self.target().exists())
+        self.assert_ok(self.run_installer("--uninstall", "--agent", "codex", "--baseline", str(ROOT)))
+        self.assertFalse(self.target().exists())
+
+    def test_invalid_state_preserves_skill(self):
+        self.assert_ok(self.run_installer())
+        self.state().write_text("corrupt", encoding="ascii")
+        before = snapshot(self.target())
+        result = self.run_installer("--uninstall")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(snapshot(self.target()), before)
+        self.assertEqual(self.state().read_text(), "corrupt")
+
+    def test_baseline_cannot_override_recorded_local_changes(self):
+        self.assert_ok(self.run_installer())
+        new = self.new_package()
+        shutil.copyfile(new / "SKILL.md", self.target() / "SKILL.md")
+        before = snapshot(self.target())
+        result = self.run_installer("--uninstall", "--agent", "codex", "--baseline", str(self.package))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(snapshot(self.target()), before)
+
+    def test_update_installs_missing_and_uninstall_does_not_install(self):
+        self.assert_ok(self.run_installer("--uninstall"))
+        self.assertEqual(list(self.project.iterdir()), [])
+        self.assert_ok(self.run_installer("--update"))
+        self.assert_installed(self.project, ".agents")
+        self.assert_installed(self.project, ".claude")
+
+    def test_update_and_uninstall_mutually_exclusive(self):
+        result = self.run_installer("--update", "--uninstall")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(list(self.project.iterdir()), [])
+
+    def test_interrupted_transaction_is_not_overwritten(self):
+        self.assert_ok(self.run_installer())
+        recovery = self.state().parent / ".transaction-interrupted"
+        recovery.mkdir()
+        (recovery / "backup.txt").write_text("preserve", encoding="utf-8")
+        before = snapshot(self.project)
+        result = self.run_installer("--uninstall")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(snapshot(self.project), before)
+
+    def test_linked_skill_is_preserved(self):
+        outside = self.root / "outside"
+        shutil.copytree(SOURCE / SKILLS[0], outside)
+        self.target().parent.mkdir(parents=True)
+        try:
+            self.target().symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Directory symlinks unavailable")
+        before = snapshot(outside)
+        result = self.run_installer("--uninstall", "--agent", "codex")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(self.target().is_symlink())
+        self.assertEqual(snapshot(outside), before)
 
 
 if __name__ == "__main__":

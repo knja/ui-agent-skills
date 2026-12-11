@@ -20,6 +20,8 @@ python3 scripts/validate_skills.py
 python3 -m unittest discover -s tests -v
 ```
 
+On Windows, the same test discovery command also runs the native installer contract against available Windows PowerShell and PowerShell 7 executables. CI requires both engines. Installer changes must preserve the shared fingerprint format and verify update, uninstall, dry-run, conflict preservation, legacy migration and cross-installer compatibility. Do not test against actual user skill directories.
+
 Use [manual smoke tests](examples/smoke-tests.md) when changing skill behavior. Where available, record the agent, model, version, prompt, observed result and limitations. Never use private source code, credentials or production data in public examples or issue reports.
 
 ## Pull requests

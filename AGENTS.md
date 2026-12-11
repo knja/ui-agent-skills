@@ -8,8 +8,8 @@ This repository maintains portable UI engineering Agent Skills for Codex and Cla
 - Read the affected `SKILL.md` and relevant references before making changes.
 - Keep skills portable, concise and self-contained. Keep detailed platform guidance in relative reference files within the owning skill folder.
 - Follow the Agent Skills specification; ensure the skill name matches its directory and the description explains both purpose and trigger conditions.
-- Preserve the installer's no-overwrite behavior and support both user and project scopes. Do not modify real user skill installations in tests.
-- Keep the installer dependency-free. Development-only validation dependencies belong in `requirements-dev.txt`.
+- Preserve the default installer's no-overwrite behavior. Update and uninstall may only change verified, unmodified package skills; preserve conflicts and unrelated content. Maintain user/project scopes, dry-run, legacy baseline migration and the shared fingerprint format. Do not modify real user skill installations in tests.
+- Keep both installers dependency-free. Maintain behavioral parity between `install.py` and `install.ps1`; the latter must remain compatible with Windows PowerShell 5.1 and PowerShell 7. Development-only validation dependencies belong in `requirements-dev.txt`.
 - Attribute the original birep Gist and other sources. Do not copy third-party prose or licensed standards text without permission.
 - For accessibility, separate legal and contractual applicability from technical targets; use current authoritative evidence and date the research. Never assert full compliance without adequate evidence.
 - Do not claim runtime agent or accessibility tests were performed unless actually executed.
