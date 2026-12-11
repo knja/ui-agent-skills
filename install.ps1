@@ -49,6 +49,19 @@ function Test-ReparsePoint {
     return ($Item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0
 }
 
+function Get-FileSha256 {
+    param([string]$Path)
+    # Use the runtime API directly; module discovery can differ between hosts.
+    # Hash raw bytes to keep fingerprints compatible with the Python installer.
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '')
+        } finally { $stream.Dispose() }
+    } finally { $sha.Dispose() }
+}
+
 function Get-TreeEntries {
     param([string]$Root)
     # Walk explicitly; never descend through symbolic links or junctions.
@@ -66,7 +79,7 @@ function Get-TreeEntries {
                 $entries.Add($relative, 'directory')
                 $pending.Push($item.FullName)
             } else {
-                $entries.Add($relative, 'file:' + (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash)
+                $entries.Add($relative, 'file:' + (Get-FileSha256 $item.FullName))
             }
         }
     }

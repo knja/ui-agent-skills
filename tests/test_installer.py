@@ -47,7 +47,10 @@ class InstallerTests(unittest.TestCase):
         self.assert_ok(self.run_installer())
         self.assert_installed(self.project, ".agents")
         self.assert_installed(self.project, ".claude")
-        self.assertEqual(list(self.home.iterdir()), [])
+        # PowerShell can create AppData on startup even with -NoProfile.
+        # Project scope must not create either global agent or its state directory.
+        for agent in (".agents", ".claude"):
+            self.assertFalse((self.home / agent).exists())
 
     def test_default_user_install_both(self):
         self.assert_ok(self.run_installer(user_scope=True))

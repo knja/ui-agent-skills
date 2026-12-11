@@ -68,6 +68,19 @@ class PowerShellContract(contract.InstallerTests):
             subprocess.run(["attrib", "-h", str(target)], check=True)
 
 
+    def test_binary_and_unicode_fingerprints_match_python(self):
+        skill = self.new_package()
+        (skill / "binary-\u00e4.dat").write_bytes(bytes(range(256)) + b"\r\n\x00")
+        (skill / "empty-directory").mkdir()
+        self.assert_ok(contract.InstallerTests.run_installer(self, "--agent", "codex"))
+        self.assert_ok(self.run_installer("--agent", "claude"))
+        self.assertEqual(self.state().read_bytes(), self.state(".claude").read_bytes())
+        self.assertEqual(contract.snapshot(self.target()), contract.snapshot(self.target(".claude")))
+        self.assert_ok(self.run_installer("--uninstall", "--agent", "codex"))
+        self.assert_ok(contract.InstallerTests.run_installer(self, "--uninstall", "--agent", "claude"))
+        self.assertFalse(self.target().exists())
+        self.assertFalse(self.target(".claude").exists())
+
     def test_cross_installer_ownership(self):
         # Python installs, native PowerShell updates, Python uninstalls.
         self.assert_ok(contract.InstallerTests.run_installer(self))

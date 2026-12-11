@@ -4,6 +4,15 @@ Notable changes to this project are documented here. Version numbers describe th
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-11
+
+- Compute file SHA-256 hashes directly with .NET cryptography instead of depending on `Get-FileHash` module discovery in Windows PowerShell 5.1.
+- Preserve the existing fingerprint format and compatibility with Python, including binary file contents and Unicode paths.
+- Correct the project-scope test to check for global agent directories rather than unrelated PowerShell-created `AppData` directories.
+- Add a cross-installer regression test for binary files, Unicode filenames and empty directories on both Windows PowerShell engines.
+
+## [2.1.0] - 2026-12-11
+
 - Add explicit update and uninstall modes to both dependency-free installers, with dry-run and agent/scope selection.
 - Track identical and newly installed skills using interoperable SHA-256 tree fingerprints.
 - Recognize legacy installations through exact package matches or a trusted previous package baseline. Preserve modified and unknown skills.
